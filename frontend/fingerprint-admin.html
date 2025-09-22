@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NexShop - Administração de Fingerprints</title>
+    <link rel="stylesheet" href="https://unpkg.com/@picocss/pico@latest/css/pico.min.css">
+    <style>
+        html { font-size: 14px; }
+        body {
+            padding: 2rem;
+        }
+        .container {
+            max-width: 1200px;
+        }
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1rem;
+            margin-bottom: 2rem;
+        }
+        .stat-card {
+            background: var(--card-background-color);
+            border: 1px solid var(--card-border-color);
+            border-radius: 8px;
+            padding: 1rem;
+            text-align: center;
+        }
+        .stat-number {
+            font-size: 2rem;
+            font-weight: bold;
+            color: var(--primary);
+        }
+        .fingerprint-table {
+            overflow-x: auto;
+        }
+        .risk-high { color: #ff6b6b; }
+        .risk-medium { color: #ffa726; }
+        .risk-low { color: #66bb6a; }
+        .loading {
+            text-align: center;
+            padding: 2rem;
+        }
+        .error {
+            background: #ffebee;
+            color: #c62828;
+            padding: 1rem;
+            border-radius: 4px;
+            margin: 1rem 0;
+        }
+        .refresh-btn {
+            margin-bottom: 1rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Administração de Fingerprints</h1>
+            <p>Visualize e gerencie os fingerprints de dispositivos coletados pelo sistema.</p>
+        </header>
+
+        <div class="refresh-btn">
+            <button id="refresh-btn" onclick="loadData()">🔄 Atualizar Dados</button>
+        </div>
+
+        <!-- Estatísticas -->
+        <div id="stats-section" class="loading">
+            <p>Carregando estatísticas...</p>
+        </div>
+
+        <!-- Tabela de Fingerprints -->
+        <div id="fingerprints-section" class="loading">
+            <p>Carregando fingerprints...</p>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:3000/api/v1';
+
+        async function loadData() {
+            try {
+                await Promise.all([
+                    loadStats(),
+                    loadFingerprints()
+                ]);
+            } catch (error) {
+                console.error('Erro ao carregar dados:', error);
+                showError('Erro ao carregar dados. Verifique se o servidor está rodando.');
+            }
+        }
+
+        async function loadStats() {
+            try {
+                const response = await fetch(`${API_BASE}/fingerprints/stats/overview`);
+                const data = await response.json();
+
+                if (data.success) {
+                    displayStats(data.data);
+                } else {
+                    throw new Error(data.message);
+                }
+            } catch (error) {
+                console.error('Erro ao carregar estatísticas:', error);
+                document.getElementById('stats-section').innerHTML = 
+                    '<div class="error">Erro ao carregar estatísticas: ' + error.message + '</div>';
+            }
+        }
+
+        async function loadFingerprints() {
+            try {
+                const response = await fetch(`${API_BASE}/fingerprints`);
+                const data = await response.json();
+
+                if (data.success) {
+                    displayFingerprints(data.data.fingerprints);
+                } else {
+                    throw new Error(data.message);
+                }
+            } catch (error) {
+                console.error('Erro ao carregar fingerprints:', error);
+                document.getElementById('fingerprints-section').innerHTML = 
+                    '<div class="error">Erro ao carregar fingerprints: ' + error.message + '</div>';
+            }
+        }
+
+        function displayStats(stats) {
+            const statsHtml = `
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="stat-number">${stats.totalFingerprints}</div>
+                        <div>Total de Fingerprints</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-number">${stats.knownDevices}</div>
+                        <div>Dispositivos Conhecidos</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-number">${stats.newDevices}</div>
+                        <div>Novos Dispositivos</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-number">${stats.averageRiskScore}</div>
+                        <div>Score Médio de Risco</div>
+                    </div>
+                </div>
+            `;
+            document.getElementById('stats-section').innerHTML = statsHtml;
+        }
+
+        function displayFingerprints(fingerprints) {
+            if (fingerprints.length === 0) {
+                document.getElementById('fingerprints-section').innerHTML = 
+                    '<p>Nenhum fingerprint encontrado.</p>';
+                return;
+            }
+
+            const tableHtml = `
+                <h2>Fingerprints Registrados (${fingerprints.length})</h2>
+                <div class="fingerprint-table">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Visitor ID</th>
+                                <th>User Agent</th>
+                                <th>Plataforma</th>
+                                <th>Resolução</th>
+                                <th>Score de Risco</th>
+                                <th>Dispositivo Conhecido</th>
+                                <th>Última Visita</th>
+                                <th>Visitas</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${fingerprints.map(fp => `
+                                <tr>
+                                    <td><code>${fp.visitorId.substring(0, 16)}...</code></td>
+                                    <td title="${fp.userAgent}">${truncateText(fp.userAgent, 30)}</td>
+                                    <td>${fp.platform}</td>
+                                    <td>${fp.screen.width}x${fp.screen.height}</td>
+                                    <td class="risk-${getRiskClass(fp.riskScore)}">${fp.riskScore || 0}</td>
+                                    <td>${fp.isKnownDevice ? '✅ Sim' : '❌ Não'}</td>
+                                    <td>${formatDate(fp.lastSeen)}</td>
+                                    <td>${fp.visitCount || 1}</td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                </div>
+            `;
+            document.getElementById('fingerprints-section').innerHTML = tableHtml;
+        }
+
+        function getRiskClass(score) {
+            if (score > 70) return 'high';
+            if (score > 40) return 'medium';
+            return 'low';
+        }
+
+        function truncateText(text, maxLength) {
+            if (text.length <= maxLength) return text;
+            return text.substring(0, maxLength) + '...';
+        }
+
+        function formatDate(dateString) {
+            const date = new Date(dateString);
+            return date.toLocaleString('pt-BR');
+        }
+
+        function showError(message) {
+            const errorDiv = document.createElement('div');
+            errorDiv.className = 'error';
+            errorDiv.textContent = message;
+            document.body.insertBefore(errorDiv, document.body.firstChild);
+            
+            setTimeout(() => {
+                errorDiv.remove();
+            }, 5000);
+        }
+
+        // Carrega dados automaticamente ao carregar a página
+        document.addEventListener('DOMContentLoaded', loadData);
+    </script>
+</body>
+</html>

@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - Análise de IPs</title>
+    <link rel="stylesheet" href="https://unpkg.com/@picocss/pico@latest/css/pico.min.css">
+    <style>
+        html { font-size: 14px; }
+        body { padding: 2rem; }
+        .container { max-width: 1400px; }
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-bottom: 2rem; }
+        .stat-card { background: var(--card-background-color); border: 1px solid var(--card-border-color); border-radius: 8px; padding: 1rem; text-align: center; }
+        .stat-number { font-size: 2rem; font-weight: bold; color: var(--primary); }
+        .risk-high { color: #ff6b6b; }
+        .risk-medium { color: #ffa726; }
+        .risk-low { color: #66bb6a; }
+        .risk-critical { color: #d32f2f; }
+        .ip-table { overflow-x: auto; }
+        .loading { text-align: center; padding: 2rem; }
+        .error { background: #ffebee; color: #c62828; padding: 1rem; border-radius: 4px; margin: 1rem 0; }
+        .controls { display: flex; gap: 1rem; margin-bottom: 1rem; flex-wrap: wrap; }
+        .control-group { display: flex; flex-direction: column; gap: 0.5rem; }
+        .map-container { height: 400px; background: var(--card-background-color); border-radius: 8px; margin: 1rem 0; display: flex; align-items: center; justify-content: center; }
+        .threat-badge { padding: 0.25rem 0.5rem; border-radius: 4px; font-size: 0.8rem; font-weight: bold; }
+        .threat-critical { background: #ffebee; color: #d32f2f; }
+        .threat-high { background: #fff3e0; color: #f57c00; }
+        .threat-medium { background: #fff8e1; color: #f9a825; }
+        .threat-low { background: #e8f5e8; color: #388e3c; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Dashboard - Análise de IPs</h1>
+            <p>Monitoramento de IPs, geolocalização e detecção de fraudes</p>
+        </header>
+
+        <div class="controls">
+            <div class="control-group">
+                <label for="ip-input">Analisar IP:</label>
+                <input type="text" id="ip-input" placeholder="Ex: 8.8.8.8" style="width: 200px;">
+                <button onclick="analyzeIP()">Analisar</button>
+            </div>
+            <div class="control-group">
+                <label for="risk-filter">Filtrar por Risco:</label>
+                <select id="risk-filter" onchange="filterByRisk()">
+                    <option value="">Todos</option>
+                    <option value="CRITICAL">Crítico</option>
+                    <option value="HIGH">Alto</option>
+                    <option value="MEDIUM">Médio</option>
+                    <option value="LOW">Baixo</option>
+                </select>
+            </div>
+            <div class="control-group">
+                <label for="country-filter">Filtrar por País:</label>
+                <select id="country-filter" onchange="filterByCountry()">
+                    <option value="">Todos</option>
+                </select>
+            </div>
+            <div class="control-group">
+                <button onclick="loadData()">🔄 Atualizar</button>
+                <button onclick="exportData()">📊 Exportar</button>
+            </div>
+        </div>
+
+        <!-- Estatísticas -->
+        <div id="stats-section" class="loading">
+            <p>Carregando estatísticas...</p>
+        </div>
+
+        <!-- Mapa de Geolocalização -->
+        <div class="map-container" id="map-container">
+            <p>Mapa de Geolocalização (implementar com Leaflet/Google Maps)</p>
+        </div>
+
+        <!-- Tabela de IPs -->
+        <div id="ips-section" class="loading">
+            <p>Carregando IPs...</p>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:3000/api/v1';
+        let currentData = [];
+
+        async function loadData() {
+            try {
+                await Promise.all([
+                    loadStats(),
+                    loadIPs()
+                ]);
+            } catch (error) {
+                console.error('Erro ao carregar dados:', error);
+                showError('Erro ao carregar dados. Verifique se o servidor está rodando.');
+            }
+        }
+
+        async function loadStats() {
+            try {
+                const response = await fetch(`${API_BASE}/ip-analysis/stats/overview`);
+                const data = await response.json();
+
+                if (data.success) {
+                    displayStats(data.data);
+                } else {
+                    throw new Error(data.message);
+                }
+            } catch (error) {
+                console.error('Erro ao carregar estatísticas:', error);
+                document.getElementById('stats-section').innerHTML = 
+                    '<div class="error">Erro ao carregar estatísticas: ' + error.message + '</div>';
+            }
+        }
+
+        async function loadIPs() {
+            try {
+                const response = await fetch(`${API_BASE}/ip-analysis`);
+                const data = await response.json();
+
+                if (data.success) {
+                    currentData = data.data.analyses;
+                    displayIPs(currentData);
+                    populateCountryFilter(data.data.analyses);
+                } else {
+                    throw new Error(data.message);
+                }
+            } catch (error) {
+                console.error('Erro ao carregar IPs:', error);
+                document.getElementById('ips-section').innerHTML = 
+                    '<div class="error">Erro ao carregar IPs: ' + error.message + '</div>';
+            }
+        }
+
+        function displayStats(stats) {
+            const statsHtml = `
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="stat-number">${stats.totalIPs}</div>
+                        <div>Total de IPs</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-number risk-critical">${stats.blacklistedIPs}</div>
+                        <div>IPs na Blacklist</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-number risk-high">${stats.suspiciousIPs}</div>
+                        <div>IPs Suspeitos</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-number risk-medium">${stats.highRiskIPs}</div>
+                        <div>Alto Risco</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-number">${stats.averageRiskScore}</div>
+                        <div>Score Médio</div>
+                    </div>
+                </div>
+            `;
+            document.getElementById('stats-section').innerHTML = statsHtml;
+        }
+
+        function displayIPs(ips) {
+            if (ips.length === 0) {
+                document.getElementById('ips-section').innerHTML = 
+                    '<p>Nenhum IP encontrado.</p>';
+                return;
+            }
+
+            const tableHtml = `
+                <h2>IPs Analisados (${ips.length})</h2>
+                <div class="ip-table">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>IP</th>
+                                <th>Localização</th>
+                                <th>ISP</th>
+                                <th>Score</th>
+                                <th>Nível de Ameaça</th>
+                                <th>Características</th>
+                                <th>Última Visita</th>
+                                <th>Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${ips.map(ip => `
+                                <tr>
+                                    <td><code>${ip.ipAddress}</code></td>
+                                    <td>${ip.city || 'N/A'}, ${ip.country || 'N/A'}</td>
+                                    <td title="${ip.organization || ''}">${truncateText(ip.isp || 'N/A', 20)}</td>
+                                    <td class="risk-${getRiskClass(ip.riskScore)}">${ip.riskScore || 0}</td>
+                                    <td><span class="threat-badge threat-${ip.threatLevel?.toLowerCase() || 'low'}">${ip.threatLevel || 'LOW'}</span></td>
+                                    <td>${getIPCharacteristics(ip)}</td>
+                                    <td>${formatDate(ip.lastSeen)}</td>
+                                    <td>
+                                        <button onclick="blacklistIP('${ip.ipAddress}')" ${ip.isBlacklisted ? 'disabled' : ''}>${ip.isBlacklisted ? 'Blacklisted' : 'Blacklist'}</button>
+                                        <button onclick="viewIPDetails('${ip.ipAddress}')">Detalhes</button>
+                                    </td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                </div>
+            `;
+            document.getElementById('ips-section').innerHTML = tableHtml;
+        }
+
+        function getIPCharacteristics(ip) {
+            const characteristics = [];
+            if (ip.isProxy) characteristics.push('Proxy');
+            if (ip.isVpn) characteristics.push('VPN');
+            if (ip.isTor) characteristics.push('Tor');
+            if (ip.isHosting) characteristics.push('Hosting');
+            if (ip.isDatacenter) characteristics.push('Datacenter');
+            if (ip.isMobile) characteristics.push('Mobile');
+            if (ip.fraudAttempts > 0) characteristics.push(`${ip.fraudAttempts} frauds`);
+            
+            return characteristics.length > 0 ? characteristics.join(', ') : 'Normal';
+        }
+
+        function getRiskClass(score) {
+            if (score > 80) return 'critical';
+            if (score > 60) return 'high';
+            if (score > 40) return 'medium';
+            return 'low';
+        }
+
+        function truncateText(text, maxLength) {
+            if (text.length <= maxLength) return text;
+            return text.substring(0, maxLength) + '...';
+        }
+
+        function formatDate(dateString) {
+            const date = new Date(dateString);
+            return date.toLocaleString('pt-BR');
+        }
+
+        function populateCountryFilter(ips) {
+            const countries = [...new Set(ips.map(ip => ip.countryCode).filter(Boolean))].sort();
+            const countrySelect = document.getElementById('country-filter');
+            
+            countries.forEach(country => {
+                const option = document.createElement('option');
+                option.value = country;
+                option.textContent = country;
+                countrySelect.appendChild(option);
+            });
+        }
+
+        function filterByRisk() {
+            const riskLevel = document.getElementById('risk-filter').value;
+            const filtered = riskLevel ? 
+                currentData.filter(ip => ip.threatLevel === riskLevel) : 
+                currentData;
+            displayIPs(filtered);
+        }
+
+        function filterByCountry() {
+            const country = document.getElementById('country-filter').value;
+            const filtered = country ? 
+                currentData.filter(ip => ip.countryCode === country) : 
+                currentData;
+            displayIPs(filtered);
+        }
+
+        async function analyzeIP() {
+            const ipInput = document.getElementById('ip-input');
+            const ip = ipInput.value.trim();
+            
+            if (!ip) {
+                alert('Digite um IP para analisar');
+                return;
+            }
+
+            try {
+                const response = await fetch(`${API_BASE}/ip-analysis/${ip}`);
+                const data = await response.json();
+
+                if (data.success) {
+                    alert(`Análise do IP ${ip}:\n\nScore: ${data.data.analysis.riskScore}\nNível: ${data.data.analysis.threatLevel}\nPaís: ${data.data.analysis.country}\nISP: ${data.data.analysis.isp}`);
+                    loadData(); // Recarrega os dados
+                } else {
+                    alert('Erro: ' + data.message);
+                }
+            } catch (error) {
+                alert('Erro ao analisar IP: ' + error.message);
+            }
+        }
+
+        async function blacklistIP(ip) {
+            if (!confirm(`Tem certeza que deseja adicionar ${ip} à blacklist?`)) {
+                return;
+            }
+
+            try {
+                const response = await fetch(`${API_BASE}/ip-analysis/${ip}/blacklist`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ reason: 'Manual blacklist from dashboard' })
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    alert(`IP ${ip} adicionado à blacklist`);
+                    loadData();
+                } else {
+                    alert('Erro: ' + data.message);
+                }
+            } catch (error) {
+                alert('Erro ao adicionar à blacklist: ' + error.message);
+            }
+        }
+
+        function viewIPDetails(ip) {
+            const ipData = currentData.find(i => i.ipAddress === ip);
+            if (ipData) {
+                const details = `
+IP: ${ipData.ipAddress}
+País: ${ipData.country} (${ipData.countryCode})
+Cidade: ${ipData.city}
+Região: ${ipData.region}
+ISP: ${ipData.isp}
+Organização: ${ipData.organization}
+Score de Risco: ${ipData.riskScore}
+Nível de Ameaça: ${ipData.threatLevel}
+Proxy: ${ipData.isProxy ? 'Sim' : 'Não'}
+VPN: ${ipData.isVpn ? 'Sim' : 'Não'}
+Tor: ${ipData.isTor ? 'Sim' : 'Não'}
+Hosting: ${ipData.isHosting ? 'Sim' : 'Não'}
+Datacenter: ${ipData.isDatacenter ? 'Sim' : 'Não'}
+Mobile: ${ipData.isMobile ? 'Sim' : 'Não'}
+Blacklisted: ${ipData.isBlacklisted ? 'Sim' : 'Não'}
+Tentativas de Fraude: ${ipData.fraudAttempts}
+Visitas: ${ipData.visitCount}
+Primeira Visita: ${formatDate(ipData.firstSeen)}
+Última Visita: ${formatDate(ipData.lastSeen)}
+                `;
+                alert(details);
+            }
+        }
+
+        function exportData() {
+            const csv = convertToCSV(currentData);
+            const blob = new Blob([csv], { type: 'text/csv' });
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'ip-analysis-export.csv';
+            a.click();
+            window.URL.revokeObjectURL(url);
+        }
+
+        function convertToCSV(data) {
+            const headers = ['IP', 'País', 'Cidade', 'ISP', 'Score', 'Nível', 'Proxy', 'VPN', 'Tor', 'Hosting', 'Blacklisted', 'Frauds', 'Visitas'];
+            const rows = data.map(ip => [
+                ip.ipAddress,
+                ip.country || '',
+                ip.city || '',
+                ip.isp || '',
+                ip.riskScore || 0,
+                ip.threatLevel || 'LOW',
+                ip.isProxy ? 'Sim' : 'Não',
+                ip.isVpn ? 'Sim' : 'Não',
+                ip.isTor ? 'Sim' : 'Não',
+                ip.isHosting ? 'Sim' : 'Não',
+                ip.isBlacklisted ? 'Sim' : 'Não',
+                ip.fraudAttempts || 0,
+                ip.visitCount || 0
+            ]);
+            
+            return [headers, ...rows].map(row => row.join(',')).join('\n');
+        }
+
+        function showError(message) {
+            const errorDiv = document.createElement('div');
+            errorDiv.className = 'error';
+            errorDiv.textContent = message;
+            document.body.insertBefore(errorDiv, document.body.firstChild);
+            
+            setTimeout(() => {
+                errorDiv.remove();
+            }, 5000);
+        }
+
+        // Carrega dados automaticamente ao carregar a página
+        document.addEventListener('DOMContentLoaded', loadData);
+    </script>
+</body>
+</html>
+
+

@@ -1,0 +1,32 @@
+{
+  "analyses": [
+    {
+      "id": 1,
+      "visitorId": "fallback_1758545874621_187mfmtv5",
+      "score": 0,
+      "decision": "ACCEPT",
+      "reasons": [],
+      "ipAddress": "::1",
+      "transactionAmount": 249.9,
+      "createdAt": "2025-09-22T12:58:23.071Z"
+    },
+    {
+      "id": 2,
+      "visitorId": "fallback_1758563858398_ay3a5fzku",
+      "score": 0,
+      "decision": "ACCEPT",
+      "reasons": [],
+      "ipAddress": "::1",
+      "transactionAmount": 249.9,
+      "createdAt": "2025-09-22T17:58:20.288Z"
+    }
+  ],
+  "devices": {
+    "fallback_1758545874621_187mfmtv5": {
+      "lastSeen": "2025-09-22T12:58:23.071Z"
+    },
+    "fallback_1758563858398_ay3a5fzku": {
+      "lastSeen": "2025-09-22T17:58:20.289Z"
+    }
+  }
+}

@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NexShop - Checkout</title>
+    <link rel="stylesheet" href="https://unpkg.com/@picocss/pico@latest/css/pico.min.css">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            padding: 2rem;
+        }
+        .container {
+            max-width: 700px;
+        }
+        .admin-panel-link {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background-color: var(--card-background-color);
+            border: 1px solid var(--card-border-color);
+            padding: 10px 15px;
+            border-radius: 8px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+            z-index: 1000;
+        }
+        .admin-panel-link a {
+            color: var(--primary);
+            text-decoration: none;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body class="text-sm md:text-base">
+    <div class="admin-panel-link">
+        <a href="./admin.html" title="Acessar o Painel do Administrador">Painel do Admin &rarr;</a>
+        <a href="./fingerprint-admin.html" title="Gerenciar Fingerprints" style="margin-left: 10px;">Fingerprints &rarr;</a>
+        <a href="./ip-analysis-dashboard.html" title="Análise de IPs" style="margin-left: 10px;">IPs &rarr;</a>
+        <a href="./test-fingerprint-fix.html" title="Testar FingerprintJS" style="margin-left: 10px;">Teste FP &rarr;</a>
+        <a href="./fingerprint-test-alternative.html" title="Teste CDNs" style="margin-left: 10px;">CDNs &rarr;</a>
+        <a href="./fingerprint-local.html" title="Fingerprint Local" style="margin-left: 10px;">Local &rarr;</a>
+    </div>
+
+    <main class="container">
+        <article>
+            <header class="mb-6">
+                <h2 class="text-2xl md:text-3xl font-semibold">NexShop - Simulação de E-commerce</h2>
+                <p class="opacity-80 mt-1">Adicione itens ao carrinho, preencha seus dados e finalize para acionar a análise antifraude.</p>
+            </header>
+
+            <!-- Catálogo de Produtos -->
+            <section style="margin-bottom: 2rem;">
+                <h3 class="text-xl md:text-2xl font-semibold mb-3">Catálogo</h3>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div class="card border rounded-xl p-5 shadow-sm hover:shadow-md transition bg-slate-900/30">
+                        <div class="w-full aspect-video bg-slate-800/40 rounded-lg mb-3 flex items-center justify-center text-slate-300">Imagem</div>
+                        <h5 class="text-lg font-semibold">Fone de Ouvido Bluetooth</h5>
+                        <p class="opacity-80 text-sm">Cancelamento de ruído, bateria 30h</p>
+                        <div class="flex items-center justify-between mt-2">
+                            <strong class="text-xl">R$ 249,90</strong>
+                            <button class="mt-2 w-auto bg-indigo-600 hover:bg-indigo-500 text-white font-medium py-2 px-4 rounded-md shadow-sm transition" data-product='{"id":"p1","name":"Fone Bluetooth","price":249.90}'>Adicionar</button>
+                        </div>
+                    </div>
+                    <div class="card border rounded-xl p-5 shadow-sm hover:shadow-md transition bg-slate-900/30">
+                        <div class="w-full aspect-video bg-slate-800/40 rounded-lg mb-3 flex items-center justify-center text-slate-300">Imagem</div>
+                        <h5 class="text-lg font-semibold">Smartwatch Pro</h5>
+                        <p class="opacity-80 text-sm">Monitor cardíaco, GPS, NFC</p>
+                        <div class="flex items-center justify-between mt-2">
+                            <strong class="text-xl">R$ 799,00</strong>
+                            <button class="mt-2 w-auto bg-indigo-600 hover:bg-indigo-500 text-white font-medium py-2 px-4 rounded-md shadow-sm transition" data-product='{"id":"p2","name":"Smartwatch Pro","price":799.00}'>Adicionar</button>
+                        </div>
+                    </div>
+                    <div class="card border rounded-xl p-5 shadow-sm hover:shadow-md transition bg-slate-900/30">
+                        <div class="w-full aspect-video bg-slate-800/40 rounded-lg mb-3 flex items-center justify-center text-slate-300">Imagem</div>
+                        <h5 class="text-lg font-semibold">Teclado Mecânico</h5>
+                        <p class="opacity-80 text-sm">Switches Blue, backlight RGB</p>
+                        <div class="flex items-center justify-between mt-2">
+                            <strong class="text-xl">R$ 389,90</strong>
+                            <button class="mt-2 w-auto bg-indigo-600 hover:bg-indigo-500 text-white font-medium py-2 px-4 rounded-md shadow-sm transition" data-product='{"id":"p3","name":"Teclado Mecânico","price":389.90}'>Adicionar</button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Carrinho e Resumo -->
+            <section class="grid md:grid-cols-3 gap-6" style="margin-bottom: 2rem;">
+                <div class="md:col-span-2">
+                    <h3 class="text-xl md:text-2xl font-semibold mb-3">Carrinho</h3>
+                    <table class="table-auto w-full text-sm md:text-base border-separate border-spacing-y-1">
+                        <thead>
+                            <tr class="bg-slate-800/50">
+                                <th class="text-left p-3 rounded-l-lg">Item</th>
+                                <th class="text-left p-3">Qtd</th>
+                                <th class="text-left p-3">Preço</th>
+                                <th class="text-left p-3">Total</th>
+                                <th class="p-3 rounded-r-lg"></th>
+                            </tr>
+                        </thead>
+                        <tbody id="cart-body">
+                            <tr><td class="p-4 text-center opacity-70 bg-slate-900/30 rounded-lg" colspan="5">Seu carrinho está vazio</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <aside class="border rounded-lg p-4 h-max">
+                    <h4 class="text-lg md:text-xl font-semibold mb-2">Resumo do Pedido</h4>
+                    <label>
+                        Cupom de Desconto
+                        <input type="text" id="coupon" placeholder="EX: BEMVINDO10">
+                    </label>
+                    <label>
+                        Frete
+                        <select id="shipping">
+                            <option value="0">Grátis (7-12 dias) - R$ 0,00</option>
+                            <option value="19.90">Expresso (2-3 dias) - R$ 19,90</option>
+                            <option value="39.90">Same Day - R$ 39,90</option>
+                        </select>
+                    </label>
+                    <div class="mt-2 space-y-1">
+                        <p class="m-0">Subtotal: <strong id="subtotal">R$ 0,00</strong></p>
+                        <p class="m-0">Descontos: <strong id="discount">- R$ 0,00</strong></p>
+                        <p class="m-0">Frete: <strong id="shippingValue">R$ 0,00</strong></p>
+                        <hr>
+                        <p class="m-0 text-lg">Total: <strong id="grandTotal">R$ 0,00</strong></p>
+                    </div>
+                </aside>
+            </section>
+
+            <form id="checkout-form" class="space-y-3">
+                <div class="grid">
+                    <label for="card-name" class="font-semibold">
+                        Nome no Cartão
+                        <input class="mt-1" type="text" id="card-name" name="card-name" placeholder="Nome Completo" required>
+                    </label>
+                    <label for="card-number" class="font-semibold">
+                        Número do Cartão
+                        <input class="mt-1" type="text" id="card-number" name="card-number" placeholder="0000 0000 0000 0000" required>
+                    </label>
+                </div>
+
+                <div class="grid md:grid-cols-2 gap-4">
+                    <label for="expiry-date" class="font-semibold">
+                        Validade
+                        <input class="mt-1" type="text" id="expiry-date" name="expiry-date" placeholder="MM/AA" required>
+                    </label>
+                    <label for="cvv" class="font-semibold">
+                        CVV
+                        <input class="mt-1" type="text" id="cvv" name="cvv" placeholder="123" required>
+                    </label>
+                </div>
+
+                <fieldset>
+                    <legend>Endereço de Cobrança</legend>
+                    <label for="address">
+                        Endereço
+                        <input type="text" id="address" name="address" placeholder="Rua, Número, Bairro" required>
+                    </label>
+                    <div class="grid">
+                        <label for="city">
+                            Cidade
+                            <input type="text" id="city" name="city" required>
+                        </label>
+                        <label for="zip-code">
+                            CEP
+                            <input type="text" id="zip-code" name="zip-code" required>
+                        </label>
+                    </div>
+                </fieldset>
+
+                <div class="grid md:grid-cols-2 gap-4">
+                    <label class="font-semibold">
+                        Método de Pagamento
+                        <select id="payment-method">
+                            <option value="credit">Cartão de Crédito</option>
+                            <option value="pix">PIX</option>
+                            <option value="boleto">Boleto</option>
+                        </select>
+                    </label>
+                    <label class="font-semibold">
+                    Valor do Pedido (R$)
+                        <input type="number" id="amount" name="amount" value="0" step="0.01" required readonly>
+                </label>
+                </div>
+
+                <button type="submit" id="submit-btn" class="bg-emerald-600 hover:bg-emerald-500 text-white font-semibold py-3 px-5 rounded-lg shadow-sm transition">Finalizar Compra</button>
+            </form>
+
+            <!-- Área de resultado da análise -->
+            <div id="analysis-result" class="border rounded-lg p-4 mt-8" style="display: none; border: 1px solid var(--card-border-color);">
+                <h3 class="text-xl md:text-2xl font-semibold mb-2">Resultado da Análise de Segurança</h3>
+                <div id="result-content"></div>
+            </div>
+        </article>
+    </main>
+
+    <!-- O SDK coleta dados do dispositivo e do comportamento do usuário. -->
+    <script src="https://cdn.jsdelivr.net/npm/@fingerprintjs/fingerprintjs@4"></script>
+    <script>
+        // Aguarda o carregamento do FingerprintJS
+        function waitForFingerprintJS() {
+            return new Promise((resolve, reject) => {
+                let attempts = 0;
+                const maxAttempts = 50; // 5 segundos máximo
+                
+                const checkInterval = setInterval(() => {
+                    attempts++;
+                    
+                    if (typeof FingerprintJS !== 'undefined') {
+                        clearInterval(checkInterval);
+                        resolve();
+                    } else if (attempts >= maxAttempts) {
+                        clearInterval(checkInterval);
+                        reject(new Error('FingerprintJS não carregou após 5 segundos'));
+                    }
+                }, 100);
+            });
+        }
+
+        // Inicializa o FingerprintJS para obter um ID de visitante único
+        // e o armazena globalmente para o SDK usar.
+        async function initializeFingerprintJS() {
+            try {
+                console.log('Aguardando carregamento do FingerprintJS...');
+                await waitForFingerprintJS();
+                
+                console.log('FingerprintJS carregado, inicializando...');
+                const fp = await FingerprintJS.load();
+                const result = await fp.get();
+                window.fpResult = result;
+                console.log('FingerprintJS inicializado com sucesso:', result.visitorId);
+            } catch (error) {
+                console.error('Erro ao inicializar FingerprintJS:', error);
+                // Cria um resultado fallback para não quebrar o sistema
+                window.fpResult = {
+                    visitorId: 'fallback_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9),
+                    components: {}
+                };
+                console.log('Usando fallback para FingerprintJS');
+            }
+        }
+        
+        // Inicializa quando a página carregar
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', initializeFingerprintJS);
+        } else {
+            initializeFingerprintJS();
+        }
+    </script>
+    <script>
+        // Lógica de carrinho/checkout (somente front-end)
+        (function(){
+            const currency = (v) => v.toLocaleString('pt-BR', { style:'currency', currency:'BRL' });
+            const cart = new Map(); // id -> {id,name,price,qty}
+            const cartBody = document.getElementById('cart-body');
+            const subtotalEl = document.getElementById('subtotal');
+            const discountEl = document.getElementById('discount');
+            const shippingSel = document.getElementById('shipping');
+            const shippingValEl = document.getElementById('shippingValue');
+            const grandTotalEl = document.getElementById('grandTotal');
+            const amountInput = document.getElementById('amount');
+            const couponInput = document.getElementById('coupon');
+
+            function renderCart(){
+                if (cart.size === 0){
+                    cartBody.innerHTML = '<tr><td colspan="5" style="text-align:center; opacity:.7">Seu carrinho está vazio</td></tr>';
+                } else {
+                    cartBody.innerHTML = '';
+                    cart.forEach(item => {
+                        const tr = document.createElement('tr');
+                        tr.innerHTML = `
+                            <td>${item.name}</td>
+                            <td>
+                                <input type="number" min="1" value="${item.qty}" style="width:80px" data-qty="${item.id}">
+                            </td>
+                            <td>${currency(item.price)}</td>
+                            <td>${currency(item.price * item.qty)}</td>
+                            <td><button class="secondary outline" data-remove="${item.id}">Remover</button></td>
+                        `;
+                        cartBody.appendChild(tr);
+                    });
+                }
+                recomputeTotals();
+            }
+
+            function recomputeTotals(){
+                const subtotal = Array.from(cart.values()).reduce((s,i)=> s + i.price * i.qty, 0);
+                const shipping = parseFloat(shippingSel.value || '0');
+                const discount = computeDiscount(subtotal, couponInput.value.trim());
+                const total = Math.max(0, subtotal - discount) + shipping;
+                subtotalEl.textContent = currency(subtotal);
+                discountEl.textContent = '- ' + currency(discount);
+                shippingValEl.textContent = currency(shipping);
+                grandTotalEl.textContent = currency(total);
+                amountInput.value = total.toFixed(2);
+            }
+
+            function computeDiscount(subtotal, code){
+                if (!code) return 0;
+                const c = code.toUpperCase();
+                if (c === 'BEMVINDO10') return Math.min(subtotal * 0.10, 100);
+                if (c === 'FRETEGRATIS') return parseFloat(shippingSel.value || '0');
+                if (c === 'MEGA5') return Math.min(subtotal * 0.05, 50);
+                return 0;
+            }
+
+            document.querySelectorAll('button[data-product]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const p = JSON.parse(btn.getAttribute('data-product'));
+                    const existing = cart.get(p.id) || { ...p, qty: 0 };
+                    existing.qty += 1;
+                    cart.set(p.id, existing);
+                    renderCart();
+                });
+            });
+
+            cartBody.addEventListener('change', (e) => {
+                const id = e.target.getAttribute('data-qty');
+                if (id){
+                    const item = cart.get(id);
+                    item.qty = Math.max(1, parseInt(e.target.value || '1', 10));
+                    cart.set(id, item);
+                    renderCart();
+                }
+            });
+
+            cartBody.addEventListener('click', (e) => {
+                const btn = e.target.closest('button[data-remove]');
+                if (btn){
+                    cart.delete(btn.getAttribute('data-remove'));
+                    renderCart();
+                }
+            });
+
+            shippingSel.addEventListener('change', recomputeTotals);
+            couponInput.addEventListener('input', recomputeTotals);
+
+            renderCart();
+        })();
+    </script>
+    <script src="./sdk/nexshop-antifraud-sdk.js"></script>
+</body>
+</html>

@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Teste - Integração FingerprintJS</title>
+    <link rel="stylesheet" href="https://unpkg.com/@picocss/pico@latest/css/pico.min.css">
+    <style>
+        html { font-size: 14px; }
+        body { padding: 2rem; }
+        .container { max-width: 800px; }
+        .test-section { margin: 2rem 0; padding: 1rem; border: 1px solid var(--card-border-color); border-radius: 8px; }
+        .status { padding: 0.5rem; border-radius: 4px; margin: 0.5rem 0; }
+        .success { background: rgba(76, 175, 80, 0.2); color: #4caf50; }
+        .error { background: rgba(244, 67, 54, 0.2); color: #f44336; }
+        .warning { background: rgba(255, 152, 0, 0.2); color: #ff9800; }
+        .info { background: rgba(33, 150, 243, 0.2); color: #2196f3; }
+        pre { background: var(--card-background-color); padding: 1rem; border-radius: 4px; overflow-x: auto; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Teste de Integração FingerprintJS</h1>
+            <p>Verificação da integração e coleta de dados do dispositivo</p>
+        </header>
+
+        <div class="test-section">
+            <h3>1. Status do FingerprintJS</h3>
+            <div id="fingerprint-status" class="status info">Verificando...</div>
+        </div>
+
+        <div class="test-section">
+            <h3>2. Dados Coletados</h3>
+            <div id="device-data">Carregando...</div>
+        </div>
+
+        <div class="test-section">
+            <h3>3. Teste de Análise</h3>
+            <button id="test-analysis" onclick="testAnalysis()">Testar Análise de Risco</button>
+            <div id="analysis-result" style="margin-top: 1rem;"></div>
+        </div>
+
+        <div class="test-section">
+            <h3>4. Logs do Console</h3>
+            <div id="console-logs"></div>
+        </div>
+    </div>
+
+    <!-- FingerprintJS -->
+    <script src="https://cdn.jsdelivr.net/npm/@fingerprintjs/fingerprintjs@4"></script>
+    <script>
+        let deviceData = {};
+        let originalConsoleLog = console.log;
+        let originalConsoleError = console.error;
+        let originalConsoleWarn = console.warn;
+        let logs = [];
+
+        // Intercepta logs do console
+        function interceptConsole() {
+            console.log = function(...args) {
+                logs.push({ type: 'log', message: args.join(' ') });
+                originalConsoleLog.apply(console, args);
+                updateConsoleLogs();
+            };
+            
+            console.error = function(...args) {
+                logs.push({ type: 'error', message: args.join(' ') });
+                originalConsoleError.apply(console, args);
+                updateConsoleLogs();
+            };
+            
+            console.warn = function(...args) {
+                logs.push({ type: 'warn', message: args.join(' ') });
+                originalConsoleWarn.apply(console, args);
+                updateConsoleLogs();
+            };
+        }
+
+        function updateConsoleLogs() {
+            const container = document.getElementById('console-logs');
+            const recentLogs = logs.slice(-10); // Últimos 10 logs
+            
+            container.innerHTML = recentLogs.map(log => 
+                `<div class="status ${log.type === 'error' ? 'error' : log.type === 'warn' ? 'warning' : 'info'}">
+                    [${log.type.toUpperCase()}] ${log.message}
+                </div>`
+            ).join('');
+        }
+
+        // Aguarda o carregamento do FingerprintJS
+        function waitForFingerprintJS() {
+            return new Promise((resolve, reject) => {
+                let attempts = 0;
+                const maxAttempts = 50; // 5 segundos máximo
+                
+                const checkInterval = setInterval(() => {
+                    attempts++;
+                    
+                    if (typeof FingerprintJS !== 'undefined') {
+                        clearInterval(checkInterval);
+                        resolve();
+                    } else if (attempts >= maxAttempts) {
+                        clearInterval(checkInterval);
+                        reject(new Error('FingerprintJS não carregou após 5 segundos'));
+                    }
+                }, 100);
+            });
+        }
+
+        // Inicializa o teste
+        async function initializeTest() {
+            interceptConsole();
+            
+            try {
+                // Aguarda o carregamento do FingerprintJS
+                console.log('Aguardando carregamento do FingerprintJS...');
+                await waitForFingerprintJS();
+                
+                console.log('FingerprintJS carregado, inicializando...');
+                
+                // Testa FingerprintJS
+                const fp = await FingerprintJS.load();
+                const result = await fp.get();
+                
+                window.fpResult = result;
+                deviceData = collectDeviceData();
+                
+                // Atualiza status
+                document.getElementById('fingerprint-status').innerHTML = 
+                    '<div class="status success">✅ FingerprintJS carregado com sucesso</div>' +
+                    `<div class="status info">Visitor ID: ${result.visitorId}</div>`;
+                
+                // Exibe dados coletados
+                document.getElementById('device-data').innerHTML = 
+                    `<pre>${JSON.stringify(deviceData, null, 2)}</pre>`;
+                
+            } catch (error) {
+                console.error('Erro ao inicializar FingerprintJS:', error);
+                
+                // Cria fallback
+                window.fpResult = {
+                    visitorId: 'fallback_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9),
+                    components: {}
+                };
+                
+                deviceData = collectDeviceData();
+                
+                document.getElementById('fingerprint-status').innerHTML = 
+                    '<div class="status error">❌ Erro no FingerprintJS, usando fallback</div>' +
+                    `<div class="status warning">Erro: ${error.message}</div>`;
+                
+                document.getElementById('device-data').innerHTML = 
+                    `<pre>${JSON.stringify(deviceData, null, 2)}</pre>`;
+            }
+        }
+
+        // Coleta dados do dispositivo (simplificado)
+        function collectDeviceData() {
+            let fpData = {};
+            
+            if (window.fpResult && window.fpResult.visitorId) {
+                fpData = {
+                    visitorId: window.fpResult.visitorId,
+                    components: window.fpResult.components || {},
+                };
+            } else {
+                fpData = {
+                    visitorId: 'fallback_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9),
+                    components: {},
+                };
+            }
+
+            return {
+                ...fpData,
+                userAgent: navigator.userAgent,
+                language: navigator.language,
+                platform: navigator.platform,
+                screen: {
+                    width: window.screen.width,
+                    height: window.screen.height,
+                    colorDepth: window.screen.colorDepth,
+                },
+                timezoneOffset: new Date().getTimezoneOffset(),
+                timestamp: new Date().toISOString()
+            };
+        }
+
+        // Testa análise de risco
+        async function testAnalysis() {
+            const button = document.getElementById('test-analysis');
+            const resultDiv = document.getElementById('analysis-result');
+            
+            button.disabled = true;
+            button.textContent = 'Testando...';
+            
+            try {
+                const response = await fetch('http://localhost:3000/api/v1/analysis', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        device: deviceData,
+                        behavioral: {
+                            formFillTime: 5000,
+                            typingDynamics: [],
+                            pasteEvents: []
+                        },
+                        transaction: {
+                            amount: 199.99
+                        }
+                    }),
+                });
+                
+                const result = await response.json();
+                
+                let statusClass = 'info';
+                if (result.decision === 'ACCEPT') statusClass = 'success';
+                else if (result.decision === 'REVIEW') statusClass = 'warning';
+                else if (result.decision === 'BLOCK') statusClass = 'error';
+                
+                resultDiv.innerHTML = `
+                    <div class="status ${statusClass}">
+                        <strong>Decisão:</strong> ${result.decision} | 
+                        <strong>Score:</strong> ${result.score}/100
+                    </div>
+                    <div class="status info">
+                        <strong>Motivos:</strong><br>
+                        ${result.reasons.length > 0 ? result.reasons.map(r => `• ${r}`).join('<br>') : 'Nenhum risco detectado'}
+                    </div>
+                `;
+                
+            } catch (error) {
+                console.error('Erro no teste de análise:', error);
+                resultDiv.innerHTML = `<div class="status error">Erro: ${error.message}</div>`;
+            } finally {
+                button.disabled = false;
+                button.textContent = 'Testar Análise de Risco';
+            }
+        }
+
+        // Inicializa quando a página carregar
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', initializeTest);
+        } else {
+            initializeTest();
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:14-alpine
+    container_name: nexshop_postgres_db
+    environment:
+      POSTGRES_USER: postgres      # Corresponde ao DB_USER no .env
+      POSTGRES_PASSWORD: docker    # Corresponde ao DB_PASSWORD no .env
+      POSTGRES_DB: nexshop_antifraud # Corresponde ao DB_NAME e cria o banco automaticamente
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+volumes:
+  postgres_data:

@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NexShop - Painel Antifraude</title>
+    <link rel="stylesheet" href="https://unpkg.com/@picocss/pico@latest/css/pico.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="./admin.css">
+    <style>
+        html { font-size: 14px; }
+    </style>
+</head>
+<body>
+    <!-- Ícones SVG embutidos para simplicidade -->
+    <svg width="0" height="0" style="display: none;">
+        <symbol id="icon-refresh" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></symbol>
+        <symbol id="icon-trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></symbol>
+        <symbol id="icon-zap" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></symbol>
+        <symbol id="icon-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></symbol>
+        <symbol id="icon-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></symbol>
+    </svg>
+
+    <nav class="container-fluid">
+        <ul>
+            <li><strong>NexShop Antifraude</strong></li>
+        </ul>
+        <ul>
+            <li><a href="./index.html" role="button" class="secondary outline">Voltar para a Loja</a></li>
+        </ul>
+    </nav>
+
+    <main class="container">
+        <header>
+            <h2>Painel de Análises de Risco</h2>
+            <p>Visualize e simule análises de risco em tempo real.</p>
+        </header>
+
+        <section id="dashboard">
+            <h4>Visão Geral</h4>
+            <div class="kpis" id="kpis">
+                <div class="kpi">
+                    <div class="label">Transações (24h)</div>
+                    <div class="value" id="kpi-total">-</div>
+                    <div class="trend" id="kpi-total-trend"></div>
+                </div>
+                <div class="kpi">
+                    <div class="label">Aprovadas</div>
+                    <div class="value" id="kpi-accept">-</div>
+                    <div class="trend" id="kpi-accept-rate"></div>
+                </div>
+                <div class="kpi">
+                    <div class="label">Revisão</div>
+                    <div class="value" id="kpi-review">-</div>
+                    <div class="trend" id="kpi-review-rate"></div>
+                </div>
+                <div class="kpi">
+                    <div class="label">Bloqueadas</div>
+                    <div class="value" id="kpi-block">-</div>
+                    <div class="trend" id="kpi-block-rate"></div>
+                </div>
+                <div class="kpi">
+                    <div class="label">Score Médio</div>
+                    <div class="value" id="kpi-avg-score">-</div>
+                    <div class="trend" id="kpi-highrisk"></div>
+                </div>
+            </div>
+            <div class="chart-container">
+                <canvas id="decisions-chart"></canvas>
+            </div>
+        </section>
+
+        <section id="simulations">
+            <h4 class="section-title">
+                <svg class="icon"><use href="#icon-zap"></use></svg>
+                Simular Transações
+                <button class="outline icon-button" id="show-forensics-btn" title="Entenda as Técnicas de Detecção">?</button>
+            </h4>
+            <div class="grid">
+                <button id="sim-good">Simular Transação OK</button>
+                <button id="sim-review" class="secondary">Simular Transação Suspeita</button>
+                <button id="sim-block" class="contrast">Simular Transação Fraudulenta</button>
+            </div>
+        </section>
+
+        <section id="analysis-list">
+            <div class="header-controls">
+                <h4>Histórico de Análises</h4>
+                <div>
+                    <button id="refresh-btn" class="outline" aria-busy="false" title="Atualizar Lista">
+                        <svg class="icon"><use href="#icon-refresh"></use></svg>
+                        Atualizar
+                    </button>
+                    <button id="clear-btn" class="contrast outline" title="Limpar Todas as Análises">
+                        <svg class="icon"><use href="#icon-trash"></use></svg>
+                        Limpar
+                    </button>
+                </div>
+            </div>
+            <figure>
+                <table role="grid" id="analyses-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">ID</th>
+                            <th scope="col">Decisão</th>
+                            <th scope="col">Score</th>
+                            <th scope="col">IP</th>
+                            <th scope="col">País</th>
+                            <th scope="col">ISP</th>
+                            <th scope="col">Data</th>
+                            <th scope="col">Ações</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <!-- Linhas serão inseridas via JavaScript -->
+                        <tr><td colspan="6" style="text-align: center;">Carregando dados...</td></tr>
+                    </tbody>
+                </table>
+            </figure>
+        </section>
+    </main>
+
+    <!-- Modal para detalhes da análise -->
+    <dialog id="details-modal">
+        <article>
+            <header>
+                <a href="#close" aria-label="Close" class="close" id="modal-close-btn">
+                    <svg class="icon-small"><use href="#icon-x"></use></svg>
+                </a>
+                <strong>Detalhes da Análise #<span id="modal-analysis-id"></span></strong>
+            </header>
+            <div id="modal-content">
+                <!-- Conteúdo do modal será inserido via JavaScript -->
+            </div>
+            <footer>
+                <button class="secondary" id="modal-close-footer-btn">Fechar</button>
+            </footer>
+        </article>
+    </dialog>
+
+    <!-- Modal para explicações forenses -->
+    <dialog id="forensics-modal">
+        <article>
+            <header>
+                <a href="#close" aria-label="Close" class="close" id="forensics-modal-close-btn">
+                    <svg class="icon-small"><use href="#icon-x"></use></svg>
+                </a>
+                <strong>Análise Forense: Como Detectamos Fraudes</strong>
+            </header>
+            <div id="forensics-content">
+                <p>Nosso sistema utiliza uma abordagem em camadas para analisar cada transação, combinando sinais de diferentes fontes para construir um perfil de risco preciso. Abaixo estão as principais técnicas utilizadas:</p>
+                
+                <h5>1. Análise de Reputação de IP</h5>
+                <p>O endereço IP do usuário é o nosso primeiro ponto de verificação. Ele nos diz muito sobre a origem e a natureza da conexão.</p>
+                <ul>
+                    <li><strong>Detecção de Proxy/VPN:</strong> Conexões via proxies ou VPNs são frequentemente usadas para mascarar a localização real. Embora não seja inerentemente malicioso, é um fator de risco, pois é uma tática comum entre fraudadores.</li>
+                    <li><strong>IP de Datacenter (Hosting):</strong> Transações originadas de datacenters (como AWS, Google Cloud) são altamente suspeitas. Usuários legítimos quase nunca compram a partir de um servidor.</li>
+                    <li><strong>País de Alto Risco:</strong> Analisamos a geolocalização do IP. Conexões de países conhecidos por alta atividade fraudulenta recebem uma pontuação de risco maior.</li>
+                </ul>
+    
+                <h5>2. Biometria Comportamental</h5>
+                <p>Analisamos <em>como</em> o usuário interage com a página, o que pode revelar a diferença entre um humano e um robô, ou entre um usuário legítimo e um fraudador usando dados roubados.</p>
+                <ul>
+                    <li><strong>Velocidade de Preenchimento:</strong> Robôs preenchem formulários em milissegundos. Um preenchimento "rápido demais" é um forte indicador de automação.</li>
+                    <li><strong>Uso de "Copiar e Colar":</strong> Fraudadores com listas de cartões de crédito roubados frequentemente copiam e colam os dados. A detecção de um evento de "colar" em campos como número do cartão ou CVV é um alerta vermelho.</li>
+                    <li><strong>Ritmo de Digitação (Keystroke Dynamics):</strong> Analisamos o tempo que um usuário leva para pressionar uma tecla (<em>dwell time</em>) e o tempo entre as teclas (<em>flight time</em>). Padrões excessivamente rápidos, lentos ou inconsistentes podem indicar um robô ou um usuário não familiarizado com os dados que está inserindo.</li>
+                </ul>
+    
+                <h5>3. Análise do Dispositivo (Fingerprinting)</h5>
+                <p>Criamos uma "impressão digital" do dispositivo do usuário para identificá-lo e verificar inconsistências.</p>
+                <ul>
+                    <li><strong>Modo Anônimo/Privado:</strong> A navegação em modo anônimo é um fator de risco. Fraudadores a utilizam para evitar o rastreamento por cookies e limpar seus rastros a cada sessão.</li>
+                    <li><strong>User-Agent de Bot:</strong> Verificamos se o "user-agent" (a identidade do navegador) corresponde a um robô conhecido (ex: Googlebot, cURL).</li>
+                    <li><strong>ID Único do Visitante (Visitor ID):</strong> Usamos técnicas avançadas para gerar um ID estável para o dispositivo. Em um sistema completo, compararíamos esse ID com o histórico de compras do cliente. Uma nova transação de um cliente "conhecido" vindo de um dispositivo completamente "novo" seria um sinal de alerta.</li>
+                </ul>
+            </div>
+            <footer>
+                <button class="secondary" id="forensics-modal-close-footer-btn">Entendido</button>
+            </footer>
+        </article>
+    </dialog>
+
+    <script src="./admin.js"></script>
+</body>
+</html>

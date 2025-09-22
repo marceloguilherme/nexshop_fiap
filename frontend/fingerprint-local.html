@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Teste Local - Fingerprinting</title>
+    <link rel="stylesheet" href="https://unpkg.com/@picocss/pico@latest/css/pico.min.css">
+    <style>
+        html { font-size: 14px; }
+        body { padding: 2rem; }
+        .container { max-width: 800px; }
+        .test-section { margin: 2rem 0; padding: 1rem; border: 1px solid var(--card-border-color); border-radius: 8px; }
+        .status { padding: 0.5rem; border-radius: 4px; margin: 0.5rem 0; }
+        .success { background: rgba(76, 175, 80, 0.2); color: #4caf50; }
+        .error { background: rgba(244, 67, 54, 0.2); color: #f44336; }
+        .warning { background: rgba(255, 152, 0, 0.2); color: #ff9800; }
+        .info { background: rgba(33, 150, 243, 0.2); color: #2196f3; }
+        pre { background: var(--card-background-color); padding: 1rem; border-radius: 4px; overflow-x: auto; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Teste Local - Fingerprinting</h1>
+            <p>Implementação local de fingerprinting sem dependências externas</p>
+        </header>
+
+        <div class="test-section">
+            <h3>1. Status do Fingerprinting</h3>
+            <div id="fingerprint-status" class="status info">Inicializando...</div>
+        </div>
+
+        <div class="test-section">
+            <h3>2. Dados Coletados</h3>
+            <div id="device-data">Carregando...</div>
+        </div>
+
+        <div class="test-section">
+            <h3>3. Teste de Análise</h3>
+            <button id="test-analysis" onclick="testAnalysis()">Testar Análise de Risco</button>
+            <div id="analysis-result" style="margin-top: 1rem;"></div>
+        </div>
+
+        <div class="test-section">
+            <h3>4. Logs do Console</h3>
+            <div id="console-logs"></div>
+        </div>
+    </div>
+
+    <script>
+        let deviceData = {};
+        let logs = [];
+
+        // Intercepta logs do console
+        function interceptConsole() {
+            const originalLog = console.log;
+            const originalError = console.error;
+            const originalWarn = console.warn;
+
+            console.log = function(...args) {
+                logs.push({ type: 'log', message: args.join(' ') });
+                originalLog.apply(console, args);
+                updateConsoleLogs();
+            };
+            
+            console.error = function(...args) {
+                logs.push({ type: 'error', message: args.join(' ') });
+                originalError.apply(console, args);
+                updateConsoleLogs();
+            };
+            
+            console.warn = function(...args) {
+                logs.push({ type: 'warn', message: args.join(' ') });
+                originalWarn.apply(console, args);
+                updateConsoleLogs();
+            };
+        }
+
+        function updateConsoleLogs() {
+            const container = document.getElementById('console-logs');
+            const recentLogs = logs.slice(-15);
+            
+            container.innerHTML = recentLogs.map(log => 
+                `<div class="status ${log.type === 'error' ? 'error' : log.type === 'warn' ? 'warning' : 'info'}">
+                    [${log.type.toUpperCase()}] ${log.message}
+                </div>`
+            ).join('');
+        }
+
+        // Implementação local de fingerprinting
+        class LocalFingerprint {
+            constructor() {
+                this.components = {};
+                this.visitorId = null;
+            }
+
+            async generate() {
+                try {
+                    console.log('Gerando fingerprint local...');
+                    
+                    // Coleta componentes básicos
+                    this.components = {
+                        userAgent: this.getUserAgent(),
+                        language: this.getLanguage(),
+                        platform: this.getPlatform(),
+                        screen: this.getScreen(),
+                        timezone: this.getTimezone(),
+                        canvas: this.getCanvasFingerprint(),
+                        webgl: this.getWebGLFingerprint(),
+                        audio: this.getAudioFingerprint(),
+                        fonts: this.getFontFingerprint(),
+                        plugins: this.getPluginFingerprint(),
+                        hardware: this.getHardwareFingerprint(),
+                        touch: this.getTouchSupport(),
+                        cookies: this.getCookieSupport(),
+                        localStorage: this.getLocalStorageSupport(),
+                        sessionStorage: this.getSessionStorageSupport(),
+                        indexedDB: this.getIndexedDBSupport(),
+                        webRTC: this.getWebRTCSupport(),
+                        battery: this.getBatteryInfo(),
+                        connection: this.getConnectionInfo()
+                    };
+
+                    // Gera visitorId baseado nos componentes
+                    this.visitorId = this.generateVisitorId();
+                    
+                    console.log('Fingerprint local gerado com sucesso');
+                    return {
+                        visitorId: this.visitorId,
+                        components: this.components
+                    };
+                } catch (error) {
+                    console.error('Erro ao gerar fingerprint local:', error);
+                    throw error;
+                }
+            }
+
+            getUserAgent() {
+                return navigator.userAgent || 'unknown';
+            }
+
+            getLanguage() {
+                return navigator.language || 'unknown';
+            }
+
+            getPlatform() {
+                return navigator.platform || 'unknown';
+            }
+
+            getScreen() {
+                return {
+                    width: window.screen?.width || 0,
+                    height: window.screen?.height || 0,
+                    colorDepth: window.screen?.colorDepth || 0,
+                    pixelDepth: window.screen?.pixelDepth || 0,
+                    availWidth: window.screen?.availWidth || 0,
+                    availHeight: window.screen?.availHeight || 0
+                };
+            }
+
+            getTimezone() {
+                return {
+                    offset: new Date().getTimezoneOffset(),
+                    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'unknown'
+                };
+            }
+
+            getCanvasFingerprint() {
+                try {
+                    const canvas = document.createElement('canvas');
+                    const ctx = canvas.getContext('2d');
+                    if (!ctx) return 'not_supported';
+                    
+                    ctx.textBaseline = 'top';
+                    ctx.font = '14px Arial';
+                    ctx.fillText('Canvas fingerprint test', 2, 2);
+                    return canvas.toDataURL();
+                } catch (e) {
+                    return 'blocked';
+                }
+            }
+
+            getWebGLFingerprint() {
+                try {
+                    const canvas = document.createElement('canvas');
+                    const gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
+                    if (!gl) return 'not_supported';
+                    
+                    return {
+                        vendor: gl.getParameter(gl.VENDOR),
+                        renderer: gl.getParameter(gl.RENDERER),
+                        version: gl.getParameter(gl.VERSION),
+                        shadingLanguageVersion: gl.getParameter(gl.SHADING_LANGUAGE_VERSION)
+                    };
+                } catch (e) {
+                    return 'blocked';
+                }
+            }
+
+            getAudioFingerprint() {
+                try {
+                    const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                    return 'supported';
+                } catch (e) {
+                    return 'blocked';
+                }
+            }
+
+            getFontFingerprint() {
+                const testFonts = [
+                    'Arial', 'Helvetica', 'Times New Roman', 'Courier New',
+                    'Verdana', 'Georgia', 'Palatino', 'Garamond', 'Comic Sans MS',
+                    'Trebuchet MS', 'Arial Black', 'Impact'
+                ];
+                
+                try {
+                    const canvas = document.createElement('canvas');
+                    const ctx = canvas.getContext('2d');
+                    const baseFont = '72px monospace';
+                    const testString = 'mmmmmmmmmmlli';
+                    
+                    ctx.font = baseFont;
+                    const baseWidth = ctx.measureText(testString).width;
+                    
+                    const detectedFonts = [];
+                    testFonts.forEach(font => {
+                        ctx.font = `72px ${font}, monospace`;
+                        if (ctx.measureText(testString).width !== baseWidth) {
+                            detectedFonts.push(font);
+                        }
+                    });
+                    
+                    return detectedFonts;
+                } catch (e) {
+                    return 'blocked';
+                }
+            }
+
+            getPluginFingerprint() {
+                try {
+                    const plugins = [];
+                    for (let i = 0; i < navigator.plugins.length; i++) {
+                        plugins.push(navigator.plugins[i].name);
+                    }
+                    return plugins;
+                } catch (e) {
+                    return 'blocked';
+                }
+            }
+
+            getHardwareFingerprint() {
+                return {
+                    cores: navigator.hardwareConcurrency || 'unknown',
+                    memory: navigator.deviceMemory || 'unknown',
+                    maxTouchPoints: navigator.maxTouchPoints || 0
+                };
+            }
+
+            getTouchSupport() {
+                return {
+                    touch: 'ontouchstart' in window,
+                    maxTouchPoints: navigator.maxTouchPoints || 0
+                };
+            }
+
+            getCookieSupport() {
+                return navigator.cookieEnabled;
+            }
+
+            getLocalStorageSupport() {
+                try {
+                    localStorage.setItem('test', 'test');
+                    localStorage.removeItem('test');
+                    return true;
+                } catch (e) {
+                    return false;
+                }
+            }
+
+            getSessionStorageSupport() {
+                try {
+                    sessionStorage.setItem('test', 'test');
+                    sessionStorage.removeItem('test');
+                    return true;
+                } catch (e) {
+                    return false;
+                }
+            }
+
+            getIndexedDBSupport() {
+                return 'indexedDB' in window;
+            }
+
+            getWebRTCSupport() {
+                return !!(window.RTCPeerConnection || window.webkitRTCPeerConnection || window.mozRTCPeerConnection);
+            }
+
+            getBatteryInfo() {
+                if ('getBattery' in navigator) {
+                    return 'available';
+                }
+                return 'not_available';
+            }
+
+            getConnectionInfo() {
+                if (navigator.connection) {
+                    return {
+                        effectiveType: navigator.connection.effectiveType,
+                        downlink: navigator.connection.downlink,
+                        rtt: navigator.connection.rtt,
+                        saveData: navigator.connection.saveData
+                    };
+                }
+                return 'not_available';
+            }
+
+            generateVisitorId() {
+                const componentsString = JSON.stringify(this.components);
+                let hash = 0;
+                for (let i = 0; i < componentsString.length; i++) {
+                    const char = componentsString.charCodeAt(i);
+                    hash = ((hash << 5) - hash) + char;
+                    hash = hash & hash; // Convert to 32bit integer
+                }
+                return 'local_' + Math.abs(hash).toString(16) + '_' + Date.now().toString(36);
+            }
+        }
+
+        // Inicializa o teste
+        async function initializeTest() {
+            try {
+                console.log('Inicializando fingerprinting local...');
+                
+                const fingerprint = new LocalFingerprint();
+                const result = await fingerprint.generate();
+                
+                window.fpResult = result;
+                deviceData = collectDeviceData();
+                
+                document.getElementById('fingerprint-status').innerHTML = 
+                    '<div class="status success">✅ Fingerprinting local funcionando</div>' +
+                    `<div class="status info">Visitor ID: ${result.visitorId}</div>`;
+                
+                document.getElementById('device-data').innerHTML = 
+                    `<pre>${JSON.stringify(deviceData, null, 2)}</pre>`;
+                
+            } catch (error) {
+                console.error('Erro no fingerprinting local:', error);
+                
+                document.getElementById('fingerprint-status').innerHTML = 
+                    '<div class="status error">❌ Erro no fingerprinting local</div>' +
+                    `<div class="status warning">Erro: ${error.message}</div>`;
+                
+                // Fallback básico
+                window.fpResult = {
+                    visitorId: 'fallback_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9),
+                    components: {}
+                };
+                
+                deviceData = collectDeviceData();
+                document.getElementById('device-data').innerHTML = 
+                    `<pre>${JSON.stringify(deviceData, null, 2)}</pre>`;
+            }
+        }
+
+        // Coleta dados do dispositivo
+        function collectDeviceData() {
+            let fpData = {};
+            
+            if (window.fpResult && window.fpResult.visitorId) {
+                fpData = {
+                    visitorId: window.fpResult.visitorId,
+                    components: window.fpResult.components || {},
+                };
+            } else {
+                fpData = {
+                    visitorId: 'fallback_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9),
+                    components: {},
+                };
+            }
+
+            return {
+                ...fpData,
+                userAgent: navigator.userAgent,
+                language: navigator.language,
+                platform: navigator.platform,
+                screen: {
+                    width: window.screen.width,
+                    height: window.screen.height,
+                    colorDepth: window.screen.colorDepth,
+                },
+                timezoneOffset: new Date().getTimezoneOffset(),
+                timestamp: new Date().toISOString(),
+                method: 'local'
+            };
+        }
+
+        // Testa análise de risco
+        async function testAnalysis() {
+            const button = document.getElementById('test-analysis');
+            const resultDiv = document.getElementById('analysis-result');
+            
+            button.disabled = true;
+            button.textContent = 'Testando...';
+            
+            try {
+                const response = await fetch('http://localhost:3000/api/v1/analysis', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        device: deviceData,
+                        behavioral: {
+                            formFillTime: 5000,
+                            typingDynamics: [],
+                            pasteEvents: []
+                        },
+                        transaction: {
+                            amount: 199.99
+                        }
+                    }),
+                });
+                
+                const result = await response.json();
+                
+                let statusClass = 'info';
+                if (result.decision === 'ACCEPT') statusClass = 'success';
+                else if (result.decision === 'REVIEW') statusClass = 'warning';
+                else if (result.decision === 'BLOCK') statusClass = 'error';
+                
+                resultDiv.innerHTML = `
+                    <div class="status ${statusClass}">
+                        <strong>Decisão:</strong> ${result.decision} | 
+                        <strong>Score:</strong> ${result.score}/100
+                    </div>
+                    <div class="status info">
+                        <strong>Motivos:</strong><br>
+                        ${result.reasons.length > 0 ? result.reasons.map(r => `• ${r}`).join('<br>') : 'Nenhum risco detectado'}
+                    </div>
+                `;
+                
+            } catch (error) {
+                console.error('Erro no teste de análise:', error);
+                resultDiv.innerHTML = `<div class="status error">Erro: ${error.message}</div>`;
+            } finally {
+                button.disabled = false;
+                button.textContent = 'Testar Análise de Risco';
+            }
+        }
+
+        // Inicializa
+        function init() {
+            interceptConsole();
+            console.log('Página de teste local carregada');
+            initializeTest();
+        }
+
+        // Inicializa quando a página carregar
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', init);
+        } else {
+            init();
+        }
+    </script>
+</body>
+</html>
+
+
